@@ -1,0 +1,180 @@
+// Prisma Schema for MedResearch PRO
+// قاعدة بيانات المنصة الطبية
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// نموذج المستخدم
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  phone         String?   @unique
+  phoneVerified DateTime?
+  image         String?
+  password      String?
+  role          String    @default("USER")
+  plan          String    @default("FREE")
+  planExpiresAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // العلاقات
+  accounts      Account[]
+  sessions      Session[]
+  researches    Research[]
+  payments      Payment[]
+  usageStats    UsageStats[]
+}
+
+// نموذج الحساب (للمصادقة عبر الشبكات الاجتماعية)
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+// نموذج الجلسة
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// نموذج رمز التحقق
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// نموذج رمز إعادة تعيين كلمة المرور
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  email     String
+  token     String   @unique
+  expires   DateTime
+  createdAt DateTime @default(now())
+}
+
+// نموذج رمز التحقق من الهاتف
+model PhoneVerificationCode {
+  id        String   @id @default(cuid())
+  phone     String
+  code      String
+  expires   DateTime
+  createdAt DateTime @default(now())
+}
+
+// نموذج البحث الطبي
+model Research {
+  id           String   @id @default(cuid())
+  userId       String
+  title        String
+  topic        String
+  specialty    String
+  researchType String
+  content      String
+  wordCount    Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([specialty])
+  @@index([createdAt])
+}
+
+// نموذج الدفع
+model Payment {
+  id              String   @id @default(cuid())
+  userId          String
+  amount          Float
+  currency        String   @default("SAR")
+  status          String   @default("PENDING")
+  provider        String   // stripe, moyasar
+  providerPaymentId String?
+  plan            String
+  periodMonths    Int      @default(1)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+}
+
+// نموذج إحصائيات الاستخدام
+model UsageStats {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime
+  searches  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+  @@index([date])
+}
+
+// نموذج التخصصات الطبية
+model Specialty {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  nameAr    String
+  nameEn    String
+  icon      String?
+  color     String?
+  category  String?
+  isPro     Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// نموذج خطط الأسعار
+model PricingPlan {
+  id           String   @id @default(cuid())
+  name         String
+  nameAr       String
+  plan         String   @unique
+  priceMonthly Float
+  priceYearly  Float
+  features     String
+  isPopular    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// التعدادات (كتعليق فقط - SQLite لا يدعم enums)
+// Role: USER, ADMIN, MODERATOR
+// Plan: FREE, PRO, ENTERPRISE
+// ResearchType: QUICK, DETAILED, CLINICAL_STUDY, CASE_STUDY, LITERATURE_REVIEW
+// PaymentStatus: PENDING, COMPLETED, FAILED, REFUNDED, CANCELLED
